@@ -5,6 +5,8 @@ api-version: '${api_version}'
 prefix: PieCloak
 authors: [ _Cubicake, P2wn ]
 load: STARTUP
+libraries:
+    - org.spongepowered:configurate-yaml:4.2.0
 website: https://github.com/wsg138/PieCloak
 permissions:
     raycastedantiesp.command:
