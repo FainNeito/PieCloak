@@ -25,6 +25,12 @@ Use a normal client plus a pie-chart/base-finding client or packet capture where
 - Non-allowlisted entities and block entities behave normally.
 - Java and Bedrock players through Geyser/Floodgate observe the same managed visibility outcomes.
 
+## Raycast progress regressions
+
+- From 25 to 45 blocks away in several directions, view protected item frames, paintings, shulkers and villagers. Their visibility must keep updating, and diagnostic completed-tick counts must continue increasing.
+- Repeat after teleport, relog, chunk reload, and on the supported Java and Geyser/Floodgate client paths. These are manual acceptance checks, not implied by passing unit tests.
+- When replacing an affected build, perform a full server restart. A configuration reload does not replace a running worker.
+
 ## Target Filter
 
 - `villager` and `minecraft:villager` config entries both resolve to the same target.
