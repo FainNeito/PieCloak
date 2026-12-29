@@ -18,6 +18,7 @@ import games.cubi.raycastedantiesp.core.players.PlayerRegistry;
 import games.cubi.raycastedantiesp.paper.utils.PaperListener;
 import io.papermc.paper.event.player.PlayerClientLoadedWorldEvent;
 import net.kyori.adventure.text.minimessage.MiniMessage;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -28,6 +29,8 @@ import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 
+import java.util.Collection;
+import java.util.function.Consumer;
 import java.util.function.IntSupplier;
 
 import static games.cubi.raycastedantiesp.paper.UpdateChecker.checkForUpdates;
@@ -106,6 +109,16 @@ public final class EventListener extends PaperListener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void serverTickStopEvent(ServerTickEndEvent event) {
+        // PlayerMoveEvent does not fire for a passenger carried by a vehicle.
+        forEachRider(Bukkit.getOnlinePlayers(), rider -> updateOwnLocation(rider, rider.getLocation()));
+    }
+
+    static void forEachRider(Collection<? extends Player> players, Consumer<Player> action) {
+        for (Player player : players) {
+            if (player.isInsideVehicle()) {
+                action.accept(player);
+            }
+        }
     }
 
     private void updateOwnLocation(PlayerData playerData, Location location) {
