@@ -8,9 +8,16 @@
 
 package games.cubi.raycastedantiesp.paper;
 
+import org.bukkit.entity.Player;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class EventListenerTest {
@@ -30,5 +37,26 @@ class EventListenerTest {
         int currentTick = Integer.MIN_VALUE + 2;
 
         assertTrue(EventListener.isWithinJoinUpdateWindow(joinTick, currentTick));
+    }
+
+    @Test
+    void onlyPlayersInsideVehiclesArePolledForPosition() {
+        Player walking = player(false);
+        Player riding = player(true);
+        List<Player> polled = new ArrayList<>();
+
+        EventListener.forEachRider(List.of(walking, riding), polled::add);
+
+        assertEquals(1, polled.size());
+        assertSame(riding, polled.getFirst());
+    }
+
+    private static Player player(boolean insideVehicle) {
+        return (Player) Proxy.newProxyInstance(Player.class.getClassLoader(), new Class<?>[]{Player.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "isInsideVehicle" -> insideVehicle;
+                    case "toString" -> "player insideVehicle=" + insideVehicle;
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
     }
 }
