@@ -16,8 +16,10 @@ import com.github.retrooper.packetevents.protocol.entity.data.EntityData;
 import com.github.retrooper.packetevents.protocol.entity.type.EntityType;
 import com.github.retrooper.packetevents.protocol.entity.type.EntityTypes;
 import com.github.retrooper.packetevents.protocol.packettype.PacketType;
-import games.cubi.raycastedantiesp.core.view.EntityViewTransition;
+import games.cubi.raycastedantiesp.core.view.TransitionType;
 import games.cubi.raycastedantiesp.packetevents.tracked.PacketEventsEntity;
+import games.cubi.raycastedantiesp.core.entity.EntityBypassRegistry;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeAll;
 
@@ -73,6 +75,50 @@ class PacketEventsEntityViewControllerTest {
         }
     }
 
+    @AfterEach
+    void resetBypassRegistry() {
+        EntityBypassRegistry.reset();
+    }
+
+    @Test
+    void fancyBypassDoesNotSkipIndependentUpstreamSpawnClassification() {
+        int entityId = 76543;
+        var npcScope = EntityBypassRegistry.openFancyNpcScope();
+        npcScope.addEntity(entityId);
+        assertTrue(PacketEventsEntityViewController.resolveClassifiedSpawnBypass(
+                entityId, true, false, true, true));
+        npcScope.close();
+        // This reason must have been recorded by the actual spawn decision path,
+        // not manually injected by the test after Fancy registration.
+        assertTrue(EntityBypassRegistry.isBypassed(entityId));
+        assertTrue(EntityBypassRegistry.markEntityDespawned(entityId));
+        assertFalse(EntityBypassRegistry.isBypassed(entityId));
+    }
+
+    @Test
+    void fancyOnlySpawnDoesNotAcquireUnrelatedGlobalExclusion() {
+        int entityId = 76544;
+        var npcScope = EntityBypassRegistry.openFancyNpcScope();
+        npcScope.addEntity(entityId);
+        assertTrue(PacketEventsEntityViewController.resolveClassifiedSpawnBypass(
+                entityId, true, false, true, false));
+        npcScope.close();
+        assertFalse(EntityBypassRegistry.isBypassed(entityId));
+    }
+
+    @Test
+    void playerSpawnAndOrdinaryUpstreamSpawnRetainExistingPolicy() {
+        int playerId = 76545;
+        assertFalse(PacketEventsEntityViewController.resolveClassifiedSpawnBypass(
+                playerId, false, true, false, true));
+        assertFalse(EntityBypassRegistry.isBypassed(playerId));
+
+        int entityId = 76546;
+        assertTrue(PacketEventsEntityViewController.resolveClassifiedSpawnBypass(
+                entityId, false, false, true, true));
+        assertTrue(EntityBypassRegistry.isBypassed(entityId));
+    }
+
     @Test
     void bypassViewersSkipManagedPacketHandling() {
         assertFalse(PacketEventsEntityViewController.shouldProcessManagedPackets(true));
@@ -114,43 +160,43 @@ class PacketEventsEntityViewControllerTest {
     @Test
     void retainingSeenEntitySuppressesHideWithoutDestroying() {
         assertEquals(NONE, PacketEventsEntityViewController.resolveClientTransitionAction(
-                EntityViewTransition.Type.HIDE, true, true));
+                TransitionType.Entity.HIDE, true, true));
         assertEquals(SYNC, PacketEventsEntityViewController.resolveClientTransitionAction(
-                EntityViewTransition.Type.SHOW, true, true));
+                TransitionType.Entity.SHOW, true, true));
     }
 
     @Test
     void disablingRetentionUsesDestroyAndRespawn() {
         assertEquals(DESTROY, PacketEventsEntityViewController.resolveClientTransitionAction(
-                EntityViewTransition.Type.HIDE, true, false));
+                TransitionType.Entity.HIDE, true, false));
         assertEquals(SPAWN_AND_SYNC, PacketEventsEntityViewController.resolveClientTransitionAction(
-                EntityViewTransition.Type.SHOW, false, false));
+                TransitionType.Entity.SHOW, false, false));
     }
 
     @Test
     void unseenEntityIsNeverDestroyedAndRequiresFirstSpawn() {
         assertEquals(NONE, PacketEventsEntityViewController.resolveClientTransitionAction(
-                EntityViewTransition.Type.HIDE, false, true));
+                TransitionType.Entity.HIDE, false, true));
         assertEquals(SPAWN_AND_SYNC, PacketEventsEntityViewController.resolveClientTransitionAction(
-                EntityViewTransition.Type.SHOW, false, true));
+                TransitionType.Entity.SHOW, false, true));
     }
 
     @Test
     void forgetTransitionDoesNotWriteClientPackets() {
         assertEquals(NONE, PacketEventsEntityViewController.resolveClientTransitionAction(
-                EntityViewTransition.Type.FORGET, true, false));
+                TransitionType.Entity.FORGET, true, false));
     }
 
     @Test
     void staleVisibilityTransitionsAreIgnored() {
         assertFalse(PacketEventsEntityViewController.transitionMatchesCurrentVisibility(
-                EntityViewTransition.Type.SHOW, false));
+                TransitionType.Entity.SHOW, false));
         assertFalse(PacketEventsEntityViewController.transitionMatchesCurrentVisibility(
-                EntityViewTransition.Type.HIDE, true));
+                TransitionType.Entity.HIDE, true));
         assertTrue(PacketEventsEntityViewController.transitionMatchesCurrentVisibility(
-                EntityViewTransition.Type.SHOW, true));
+                TransitionType.Entity.SHOW, true));
         assertTrue(PacketEventsEntityViewController.transitionMatchesCurrentVisibility(
-                EntityViewTransition.Type.HIDE, false));
+                TransitionType.Entity.HIDE, false));
     }
 
     @Test
